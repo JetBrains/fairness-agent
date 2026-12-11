@@ -1,0 +1,6 @@
+task_id = "pydantic__pydantic__issue-629__pr-644"
+repo = "pydantic/pydantic"
+issue_number = 629
+pr_number = 644
+base_sha = "b52d877f28d993e454785873d44bd449b76b826d"
+merge_commit_sha = "61c8ca2f305e740f2b775f79876c360a1aa0e630"

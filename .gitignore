@@ -1,0 +1,7 @@
+trials/
+.venv/
+tasks/
+jobs/
+.idea/
+__pycache__/
+.DS_Store

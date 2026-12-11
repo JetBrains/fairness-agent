@@ -1,0 +1,52 @@
+[project]
+name = "harbor-fairness-agent"
+dynamic = ["version"]
+description = "A Harbor agent that wraps a coding agent in a feedback loop with a hint agent to assess task fairness."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.14"
+dependencies = [
+    "harbor>=0.25.0,<0.27",
+    "pydantic>=2.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    "pytest-asyncio>=0.24",
+    "pytest-xdist>=3.6",
+    "ruff>=0.17.3",
+]
+
+[build-system]
+requires = ["hatchling", "hatch-vcs"]
+build-backend = "hatchling.build"
+
+[tool.hatch.version]
+source = "vcs"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/harbor_fairness_agent"]
+
+[tool.uv]
+cache-keys = [{ file = "pyproject.toml" }, { git = { commit = true, tags = true } }]
+
+# Pins development/test installs to a specific harbor commit ahead of its next tagged release (e.g. to
+# pick up an unreleased fix this project needs). This override never reaches the published wheel: a built
+# wheel only carries [project.dependencies]' Requires-Dist ("harbor>=0.25.0,<0.27"), which CI's "package"
+# job verifies resolves correctly from public PyPI alone, with no git source involved.
+[tool.uv.sources]
+harbor = { git = "https://github.com/harbor-framework/harbor.git", rev = "eed4de2f873322b750f1d5ec6fe68a62ec170a68" }
+
+# Present, even empty, so ruff uses its defaults here instead of falling back
+# to a developer's user-level config.
+[tool.ruff]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+markers = [
+    "integration: marks integration tests requiring Docker (deselected by default)",
+]
+addopts = "-m 'not integration'"
+testpaths = ["tests"]

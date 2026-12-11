@@ -1,0 +1,14 @@
+changelog:
+  categories:
+    - title: Breaking changes
+      labels: [breaking]
+    - title: Behavior changes
+      labels: [behavior]
+    - title: Features
+      labels: [feature]
+    - title: Fixes
+      labels: [fix]
+    - title: Internal
+      labels: [internal]
+    - title: Other
+      labels: ["*"]

@@ -1,0 +1,88 @@
+diff --git a/HISTORY.rst b/HISTORY.rst
+index 57ebaa83323..954a4deb01b 100644
+--- a/HISTORY.rst
++++ b/HISTORY.rst
+@@ -3,6 +3,11 @@
+ History
+ -------
+ 
++v0.31 (unreleased)
++..................
++* nested classes which inherit and change ``__init__`` are now correctly processed while still allowing ``self`` as a
++  parameter, #644 by @lnaden and @dgasmith
++
+ v0.30 (2019-07-07)
+ ..................
+ * enforce single quotes in code, #612 by @samuelcolvin
+diff --git a/pydantic/env_settings.py b/pydantic/env_settings.py
+index c94faefdebd..bf5b7a41573 100644
+--- a/pydantic/env_settings.py
++++ b/pydantic/env_settings.py
+@@ -20,8 +20,9 @@ class BaseSettings(BaseModel):
+     Heroku and any 12 factor app design.
+     """
+ 
+-    def __init__(self, **values: Any) -> None:
+-        super().__init__(**self._build_values(values))
++    def __init__(__pydantic_self__, **values: Any) -> None:
++        # Uses something other than `self` the first arg to allow "self" as a settable attribute
++        super().__init__(**__pydantic_self__._build_values(values))
+ 
+     def _build_values(self, init_kwargs: Dict[str, Any]) -> Dict[str, Any]:
+         return {**self._build_environ(), **init_kwargs}
+diff --git a/pydantic/main.py b/pydantic/main.py
+index 1ef8a7bf7a2..4aee0a640c9 100644
+--- a/pydantic/main.py
++++ b/pydantic/main.py
+@@ -263,13 +263,14 @@ class BaseModel(metaclass=MetaModel):
+     Config = BaseConfig
+     __slots__ = ('__values__', '__fields_set__')
+ 
+-    def __init__(self, **data: Any) -> None:
++    def __init__(__pydantic_self__, **data: Any) -> None:
++        # Uses something other than `self` the first arg to allow "self" as a settable attribute
+         if TYPE_CHECKING:  # pragma: no cover
+-            self.__values__: Dict[str, Any] = {}
+-            self.__fields_set__: 'SetStr' = set()
+-        values, fields_set, _ = validate_model(self, data)
+-        object.__setattr__(self, '__values__', values)
+-        object.__setattr__(self, '__fields_set__', fields_set)
++            __pydantic_self__.__values__: Dict[str, Any] = {}
++            __pydantic_self__.__fields_set__: 'SetStr' = set()
++        values, fields_set, _ = validate_model(__pydantic_self__, data)
++        object.__setattr__(__pydantic_self__, '__values__', values)
++        object.__setattr__(__pydantic_self__, '__fields_set__', fields_set)
+ 
+     @no_type_check
+     def __getattr__(self, name):
+@@ -358,12 +359,7 @@ def parse_obj(cls: Type['Model'], obj: Any) -> 'Model':
+                 except (TypeError, ValueError) as e:
+                     exc = TypeError(f'{cls.__name__} expected dict not {type(obj).__name__}')
+                     raise ValidationError([ErrorWrapper(exc, loc='__obj__')]) from e
+-
+-        m = cls.__new__(cls)
+-        values, fields_set, _ = validate_model(m, obj)
+-        object.__setattr__(m, '__values__', values)
+-        object.__setattr__(m, '__fields_set__', fields_set)
+-        return m
++        return cls(**obj)
+ 
+     @classmethod
+     def parse_raw(
+@@ -477,14 +473,14 @@ def __get_validators__(cls) -> 'CallableGenerator':
+     @classmethod
+     def validate(cls: Type['Model'], value: Any) -> 'Model':
+         if isinstance(value, dict):
+-            return cls.parse_obj(value)
++            return cls(**value)
+         elif isinstance(value, cls):
+             return value.copy()
+         elif cls.__config__.orm_mode:
+             return cls.from_orm(value)
+         else:
+             with change_exception(DictError, TypeError, ValueError):
+-                return cls.parse_obj(value)
++                return cls(**dict(value))
+ 
+     @classmethod
+     def _decompose_class(cls: Type['Model'], obj: Any) -> GetterDict:

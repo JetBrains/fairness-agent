@@ -1,0 +1,38 @@
+# Requires one type label on every PR, which also sorts it in the release
+# notes (.github/release.yml), and `behavior` when prompts or scoring change
+# (orchestrator.py decides whether an attempt passes).
+name: PR labels
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, labeled, unlabeled]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  labels:
+    name: Check PR labels
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check type and behavior labels
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          types=$(jq '[.[] | select(IN("breaking", "feature", "fix", "internal"))] | length' <<< "$LABELS")
+          if [ "$types" -ne 1 ]; then
+            echo "::error::Add exactly one of the labels breaking, feature, fix, internal (found $types)."
+            exit 1
+          fi
+          # A separate assignment so a failed API call fails the step instead
+          # of reading as "no matching files". Renames count by their old path too.
+          files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" \
+            --jq '.[] | .filename, (.previous_filename // empty)')
+          if grep -qE '^src/harbor_fairness_agent/(prompts/|rewards\.py$|orchestrator\.py$)' <<< "$files" \
+            && ! jq -e 'index("behavior")' <<< "$LABELS" > /dev/null; then
+            echo "::error::This PR changes prompts or scoring. Add the behavior label."
+            exit 1
+          fi
